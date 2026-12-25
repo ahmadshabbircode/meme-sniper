@@ -1,21 +1,25 @@
 package com.ahmadshabbircode.memesniper;
 
-import android.app.*;
-import android.os.*;
-import android.webkit.*;
-import android.content.*;
+import android.app.Activity;
+import android.os.Bundle;
+import android.webkit.WebView;
+import android.webkit.WebViewClient;
+import android.webkit.JavascriptInterface;
+import android.content.SharedPreferences;
 import android.preference.PreferenceManager;
-import android.widget.*;
 import android.graphics.Color;
 
 public class MainActivity extends Activity {
     WebView w;
     SharedPreferences p;
 
+    @Override
     public void onCreate(Bundle b) {
         super.onCreate(b);
+
         p = PreferenceManager.getDefaultSharedPreferences(this);
         w = new WebView(this);
+
         w.setBackgroundColor(Color.rgb(10,15,26));
         w.getSettings().setJavaScriptEnabled(true);
         w.getSettings().setDomStorageEnabled(true);
@@ -45,6 +49,8 @@ public class MainActivity extends Activity {
     String page() {
         return """
         <!doctype html>
+        <html>
+        <head>
         <meta name=viewport content='width=device-width,initial-scale=1'>
         <style>
         body{background:#0a0f1a;color:white;font:15px Arial;padding:16px}
@@ -57,6 +63,8 @@ public class MainActivity extends Activity {
         .blue{background:#2563eb;color:white}
         pre{white-space:pre-wrap;overflow-wrap:anywhere}
         </style>
+        </head>
+        <body>
 
         <h2>MEME SNIPER</h2>
         <p>Manual scanner control • Paper-first</p>
@@ -64,4 +72,81 @@ public class MainActivity extends Activity {
         <div class=card>
         <b>Backend settings</b>
         <input id=u placeholder='https://your-render-service.onrender.com'>
-        <input id=k type=password
+        <input id=k type=password placeholder='API key'>
+        <button class=blue onclick=save()>SAVE</button>
+        </div>
+
+        <div class=card>
+        <b>Scanner</b>
+        <p id=s>Not connected</p>
+        <button class=go onclick="api('/api/start','POST')">START</button>
+        <button class=stop onclick="api('/api/stop','POST')">STOP</button>
+        <button class=blue onclick="api('/api/status','GET')">REFRESH</button>
+        </div>
+
+        <div class=card>
+        <b>Trading mode</b>
+        <p>Paper trading is the default. Live trading is disabled by the backend.</p>
+        <button class=go onclick=mode('paper')>PAPER ON</button>
+        <button class=stop onclick=live()>ENABLE LIVE</button>
+        </div>
+
+        <div class=card>
+        <b>Status / logs</b>
+        <pre id=l>No data</pre>
+        </div>
+
+        <script>
+        const u=document.getElementById('u');
+        const k=document.getElementById('k');
+        const s=document.getElementById('s');
+        const l=document.getElementById('l');
+
+        u.value=Bridge.url();
+        k.value=Bridge.key();
+
+        function save(){
+          if(!u.value.startsWith('https://')||!k.value){
+            alert('Enter HTTPS URL and API key');
+            return;
+          }
+          Bridge.save(u.value.replace(/\/$/,''),k.value);
+          alert('Saved');
+        }
+
+        async function api(path,m){
+          try{
+            let r=await fetch(u.value.replace(/\/$/,'')+path,{
+              method:m,
+              headers:{'X-API-Key':k.value}
+            });
+            let d=await r.json();
+            s.innerText='HTTP '+r.status+' | '+(d.running?'RUNNING':'STOPPED');
+            l.innerText=JSON.stringify(d,null,2);
+            if(!r.ok)alert(d.detail||'Request failed');
+          }catch(e){
+            s.innerText='Connection error';
+            l.innerText=e;
+          }
+        }
+
+        function mode(m){
+          fetch(u.value.replace(/\/$/,'')+'/api/mode',{
+            method:'POST',
+            headers:{'Content-Type':'application/json','X-API-Key':k.value},
+            body:JSON.stringify({mode:m})
+          }).then(r=>r.json()).then(d=>{
+            l.innerText=JSON.stringify(d,null,2);
+            alert(d.detail||'Paper mode selected');
+          }).catch(e=>l.innerText=e);
+        }
+
+        function live(){
+          alert('Real trading is currently disabled for safety.');
+        }
+        </script>
+        </body>
+        </html>
+        """;
+    }
+}
