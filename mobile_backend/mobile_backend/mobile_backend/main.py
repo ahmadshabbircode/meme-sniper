@@ -8,7 +8,7 @@ from typing import Optional
 from fastapi import FastAPI, Header, HTTPException
 from pydantic import BaseModel, Field
 
-ROOT = Path(__file__).resolve().parents[1]
+ROOT = Path(__file__).resolve().parents[2]
 LOG = ROOT / "bot_logs" / "mobile_api_engine.log"
 LOG.parent.mkdir(exist_ok=True)
 
