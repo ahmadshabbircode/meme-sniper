@@ -6,6 +6,7 @@ from pathlib import Path
 from typing import Optional
 
 from fastapi import FastAPI, Header, HTTPException
+from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel, Field
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -16,7 +17,13 @@ PROCESS: Optional[subprocess.Popen] = None
 STARTED = None
 
 app = FastAPI(title="Meme Sniper Mobile API", version="1.0")
-
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=["*"],
+    allow_credentials=False,
+    allow_methods=["*"],
+    allow_headers=["*"],
+)
 
 def auth(key):
     expected = os.getenv("MEME_SNIPER_API_KEY", "")
