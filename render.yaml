@@ -1,0 +1,20 @@
+services:
+  - type: web
+    name: meme-sniper-mobile-api
+    runtime: python
+    plan: free
+    buildCommand: pip install -r requirements.txt && pip install -r mobile_backend/requirements.txt
+    startCommand: uvicorn mobile_backend.main:app --host 0.0.0.0 --port $PORT
+    envVars:
+      - key: MEME_SNIPER_API_KEY
+        generateValue: true
+      - key: SNIPER_PAPER_MODE
+        value: "1"
+      - key: AGENT_MODE
+        value: suggest
+      - key: LAUNCH_RAIL_ENABLED
+        value: "false"
+      - key: LAUNCH_RAIL_LIVE
+        value: "0"
+      - key: ARMED_STOPS
+        value: "0"
