@@ -30782,7 +30782,8 @@ async def league_flatten_loop() -> None:
     """LEAGUE_MODE only: flatten every bag to USDC before the snapshot (USDC only at start and end).
     Pauses buys (the buy gate) and sells 100% through the league executor; alerts the agent once per season."""
     if not LEAGUE_MODE:
-        return
+        while True:
+            await asyncio.sleep(3600)
     while True:
         try:
             ph = _league.phase(LEAGUE_CFG)
