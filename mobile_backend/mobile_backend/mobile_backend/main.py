@@ -2,6 +2,7 @@ import os
 import sys
 import time
 import subprocess
+import json
 from pathlib import Path
 from typing import Optional
 
@@ -11,12 +12,13 @@ from pydantic import BaseModel, Field
 
 ROOT = Path(__file__).resolve().parents[3]
 LOG = ROOT / "bot_logs" / "mobile_api_engine.log"
-LOG.parent.mkdir(exist_ok=True)
+LOG.parent.mkdir(parents=True, exist_ok=True)
 
 PROCESS: Optional[subprocess.Popen] = None
 STARTED = None
 
-app = FastAPI(title="Meme Sniper Mobile API", version="1.0")
+app = FastAPI(title="Meme Sniper Mobile API", version="1.1")
+
 app.add_middleware(
     CORSMiddleware,
     allow_origins=["*"],
@@ -25,12 +27,60 @@ app.add_middleware(
     allow_headers=["*"],
 )
 
+
 def auth(key):
     expected = os.getenv("MEME_SNIPER_API_KEY", "")
     if not expected:
         raise HTTPException(503, "API key not configured")
     if key != expected:
         raise HTTPException(401, "Invalid API key")
+
+
+def prepare_bot_env():
+    bots_dir = ROOT / "bots"
+    bots_dir.mkdir(parents=True, exist_ok=True)
+
+    keys = [
+        "HOT_WALLET_ADDRESS",
+        "OWNER_WALLET_ADDRESS",
+        "RPC_URL",
+        "HELIUS_API_KEY",
+        "HELIUS_DAILY_CREDIT_CAP",
+        "LLM_MAIN",
+        "LLM_FALLBACK",
+        "LLM_PROVIDER_ORDER",
+        "VISION_PROVIDER_ORDER",
+        "OPENAI_COMPAT_BASE_URL",
+        "OPENAI_COMPAT_API_KEY",
+        "OPENAI_COMPAT_MODEL",
+        "OPENAI_COMPAT_VISION_MODEL",
+        "OPENAI_API_KEY",
+        "OPENAI_MODEL",
+        "ANTHROPIC_API_KEY",
+        "ANTHROPIC_MODEL",
+        "GROK_API_KEY",
+    ]
+
+    values = {}
+    for key in keys:
+        value = os.getenv(key)
+        if value is not None:
+            values[key] = value
+
+    # Force safe operating settings.
+    values["SNIPER_PAPER_MODE"] = "1"
+    values["AGENT_MODE"] = "suggest"
+    values["ARMED_STOPS"] = "0"
+    values["LAUNCH_RAIL_ENABLED"] = "false"
+    values["LAUNCH_RAIL_LIVE"] = "0"
+    values["OLLAMA_ENABLED"] = "false"
+
+    lines = []
+    for key, value in values.items():
+        lines.append(f"{key}={json.dumps(value)}")
+
+    env_file = bots_dir / ".env"
+    env_file.write_text("\n".join(lines) + "\n", encoding="utf-8")
 
 
 def status_data():
@@ -44,7 +94,7 @@ def status_data():
         "running": running,
         "pid": PROCESS.pid if running else None,
         "started_at": STARTED if running else None,
-        "mode": "paper" if os.getenv("SNIPER_PAPER_MODE", "1") != "0" else "live",
+        "mode": "paper",
         "log_tail": logs
     }
 
@@ -76,6 +126,11 @@ def start(x_api_key: Optional[str] = Header(default=None)):
     launcher = ROOT / "bots" / "sniper.py"
     if not launcher.exists():
         raise HTTPException(500, "bots/sniper.py not found")
+
+    try:
+        prepare_bot_env()
+    except Exception as e:
+        raise HTTPException(500, f"Configuration preparation failed: {e}")
 
     os.environ["SNIPER_PAPER_MODE"] = "1"
     os.environ["AGENT_MODE"] = "suggest"
