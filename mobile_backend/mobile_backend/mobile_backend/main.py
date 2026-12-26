@@ -85,17 +85,63 @@ def prepare_bot_env():
 
 def status_data():
     running = PROCESS is not None and PROCESS.poll() is None
-    try:
-        logs = LOG.read_text(errors="replace").splitlines()[-40:]
-    except FileNotFoundError:
-        logs = []
+    bot_logs = ROOT / "bot_logs"
+
+    def read_json_file(path):
+        try:
+            return json.loads(path.read_text(encoding="utf-8"))
+        except Exception:
+            return {}
+
+    def read_tail(path, count=12):
+        try:
+            return path.read_text(errors="replace").splitlines()[-count:]
+        except Exception:
+            return []
+
+    launcher_hb = read_json_file(
+        bot_logs / "sniper_launcher_heartbeat.json"
+    )
+
+    engine_hb = read_json_file(
+        bot_logs / "meme_sniper_heartbeat.json"
+    )
+
+    component_names = [
+        "meme_sniper",
+        "security_warden",
+        "agent_autoagent",
+        "x_intel",
+        "agent_scraper",
+        "code_tuner",
+        "log_janitor",
+        "learnings_writer",
+    ]
+
+    states = launcher_hb.get("states", {})
+    components = {}
+
+    for name in component_names:
+        log_file = bot_logs / f"{name}.console.log"
+
+        components[name] = {
+            "state": states.get(name, "unknown"),
+            "log_exists": log_file.exists(),
+            "log_tail": read_tail(log_file, 12),
+        }
 
     return {
         "running": running,
         "pid": PROCESS.pid if running else None,
         "started_at": STARTED if running else None,
         "mode": "paper",
-        "log_tail": logs
+        "launcher_heartbeat": launcher_hb,
+        "engine_heartbeat": engine_hb,
+        "components": components,
+        "launcher_log_tail": read_tail(
+            bot_logs / "sniper_launcher.log", 20
+        ),
+        "api_log_tail": read_tail(LOG, 20),
     }
 
 
