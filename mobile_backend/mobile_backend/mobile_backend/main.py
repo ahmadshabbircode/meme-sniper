@@ -2,6 +2,7 @@ import os
 import sys
 import time
 import subprocess
+import signal
 import json
 from pathlib import Path
 from typing import Optional
@@ -208,7 +209,7 @@ def stop(x_api_key: Optional[str] = Header(default=None)):
     auth(x_api_key)
 
     if PROCESS is not None and PROCESS.poll() is None:
-        PROCESS.terminate()
+        PROCESS.send_signal(signal.SIGINT)
 
     return {"ok": True, **status_data()}
 
