@@ -1,6 +1,6 @@
 name: Optimize MEME SNIPER Memory
 
-'on':
+on:
   workflow_dispatch:
 
 permissions:
@@ -18,47 +18,44 @@ jobs:
         run: |
           python - <<'PY'
           from pathlib import Path
+          import re
 
-          path = Path(
-              "mobile_backend/mobile_backend/mobile_backend/main.py"
-          )
-
+          path = Path("mobile_backend/mobile_backend/mobile_backend/main.py")
           source = path.read_text()
 
-          old = '''    def read_tail(path, count=12):
-          try:
-              return path.read_text(errors="replace").splitlines()[-count:]
-          except Exception:
-              return []
-          '''
+          pattern = re.compile(
+              r'(?m)^    def read_tail\(path, count=12\):\n'
+              r'        try:\n'
+              r'            return path\.read_text\(errors="replace"\)\.splitlines\(\)\[-count:\]\n'
+              r'        except Exception:\n'
+              r'            return \[\]$'
+          )
 
-          new = '''    def read_tail(path, count=12):
+          replacement = '''    def read_tail(path, count=12):
           try:
               with path.open("rb") as f:
                   f.seek(0, 2)
                   size = f.tell()
-                  start = max(0, size - 65536)
-                  f.seek(start)
+                  f.seek(max(0, size - 65536))
                   data = f.read()
 
-              if start:
+              if size > 65536:
                   data = data.split(b"\\\\n", 1)[-1]
 
-              lines = data.decode(
+              return data.decode(
                   "utf-8", errors="replace"
-              ).splitlines()
-
-              return lines[-count:]
+              ).splitlines()[-count:]
           except Exception:
-              return []
-          '''
+              return []'''
 
-          if source.count(old) != 1:
-              raise SystemExit(
-                  "STOP: Expected read_tail function not found exactly once."
-              )
+          updated, count = pattern.subn(
+              lambda match: replacement, source, count=1
+          )
 
-          path.write_text(source.replace(old, new, 1))
+          if count != 1:
+              raise SystemExit("STOP: Could not safely locate read_tail.")
+
+          path.write_text(updated)
           print("Bounded log reading optimization applied.")
           PY
 
@@ -69,7 +66,7 @@ jobs:
       - name: Commit optimization
         run: |
           git config user.name "github-actions[bot]"
-          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git config user.email "41898282+users.noreply.github.com"
           git add mobile_backend/mobile_backend/mobile_backend/main.py
           git commit -m "Optimize mobile API log memory usage"
           git push
