@@ -1,0 +1,62 @@
+name: Repair League Flatten Loop
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  repair:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.x"
+
+      - name: Repair disabled league loop
+        run: |
+          python - <<'PY'
+          from pathlib import Path
+          import re
+
+          path = Path("bots/meme_sniper.py")
+          source = path.read_text()
+
+          pattern = (
+              r"(async def league_flatten_loop\(\)\s*->\s*None:"
+              r".*?\n\s+if not LEAGUE_MODE:\n)"
+              r"(\s+)return\b"
+          )
+
+          replacement = (
+              r"\1"
+              r"\2while True:\n"
+              r"\2    await asyncio.sleep(3600)"
+          )
+
+          updated, count = re.subn(
+              pattern, replacement, source, count=1, flags=re.DOTALL
+          )
+
+          if count != 1:
+              raise SystemExit(
+                  "Repair stopped: expected code pattern not found exactly."
+              )
+
+          path.write_text(updated)
+          print("League flatten idle-loop repair applied.")
+          PY
+
+      - name: Commit repair
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add bots/meme_sniper.py
+          git commit -m "Fix disabled league flatten restart loop"
+          git push
