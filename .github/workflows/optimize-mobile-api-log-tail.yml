@@ -11,52 +11,53 @@ jobs:
     runs-on: ubuntu-latest
 
     steps:
-      - name: Checkout repository
-        uses: actions/checkout@v4
+      - uses: actions/checkout@v4
 
       - name: Optimize log reading
         run: |
           python - <<'PY'
           from pathlib import Path
-          import re
 
           path = Path("mobile_backend/mobile_backend/mobile_backend/main.py")
-          source = path.read_text()
+          lines = path.read_text().splitlines()
 
-          pattern = re.compile(
-              r'(?m)^    def read_tail\(path, count=12\):\n'
-              r'        try:\n'
-              r'            return path\.read_text\(errors="replace"\)\.splitlines\(\)\[-count:\]\n'
-              r'        except Exception:\n'
-              r'            return \[\]$'
-          )
+          starts = [
+              i for i, line in enumerate(lines)
+              if line == "    def read_tail(path, count=12):"
+          ]
+          ends = [
+              i for i, line in enumerate(lines)
+              if line == '    launcher_hb = read_json_file('
+          ]
 
-          replacement = '''    def read_tail(path, count=12):
-          try:
-              with path.open("rb") as f:
-                  f.seek(0, 2)
-                  size = f.tell()
-                  f.seek(max(0, size - 65536))
-                  data = f.read()
+          if len(starts) != 1 or len(ends) != 1:
+              raise SystemExit("STOP: Function boundaries not found safely.")
 
-              if size > 65536:
-                  data = data.split(b"\\\\n", 1)[-1]
+          start, end = starts[0], ends[0]
 
-              return data.decode(
-                  "utf-8", errors="replace"
-              ).splitlines()[-count:]
-          except Exception:
-              return []'''
+          if end <= start:
+              raise SystemExit("STOP: Invalid function boundaries.")
 
-          updated, count = pattern.subn(
-              lambda match: replacement, source, count=1
-          )
+          replacement = [
+              "    def read_tail(path, count=12):",
+              "        try:",
+              '            with path.open("rb") as f:',
+              "                f.seek(0, 2)",
+              "                size = f.tell()",
+              "                f.seek(max(0, size - 65536))",
+              "                data = f.read()",
+              "            if size > 65536:",
+              '                data = data.split(b"\\n", 1)[-1]',
+              '            return data.decode("utf-8", errors="replace").splitlines()[-count:]',
+              "        except Exception:",
+              "            return []",
+              ""
+          ]
 
-          if count != 1:
-              raise SystemExit("STOP: Could not safely locate read_tail.")
+          updated = lines[:start] + replacement + lines[end:]
+          path.write_text("\n".join(updated) + "\n")
 
-          path.write_text(updated)
-          print("Bounded log reading optimization applied.")
+          print("Log reading optimization applied.")
           PY
 
       - name: Verify Python syntax
