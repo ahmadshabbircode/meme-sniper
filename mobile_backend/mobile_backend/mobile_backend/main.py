@@ -184,6 +184,7 @@ def start(x_api_key: Optional[str] = Header(default=None)):
     os.environ["LAUNCH_RAIL_ENABLED"] = "false"
     os.environ["LAUNCH_RAIL_LIVE"] = "0"
     os.environ["ARMED_STOPS"] = "0"
+    os.environ["SNIPER_COMPONENTS"] = "meme_sniper"
 
     log = LOG.open("a", buffering=1)
 
