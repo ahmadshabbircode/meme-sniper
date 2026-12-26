@@ -96,7 +96,14 @@ def status_data():
 
     def read_tail(path, count=12):
         try:
-            return path.read_text(errors="replace").splitlines()[-count:]
+            with path.open("rb") as f:
+                f.seek(0, 2)
+                size = f.tell()
+                f.seek(max(0, size - 65536))
+                data = f.read()
+            if size > 65536:
+                data = data.split(b"\n", 1)[-1]
+            return data.decode("utf-8", errors="replace").splitlines()[-count:]
         except Exception:
             return []
 
