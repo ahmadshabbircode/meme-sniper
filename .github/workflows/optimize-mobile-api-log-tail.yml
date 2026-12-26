@@ -1,0 +1,75 @@
+name: Optimize MEME SNIPER Memory
+
+'on':
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  optimize:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Optimize log reading
+        run: |
+          python - <<'PY'
+          from pathlib import Path
+
+          path = Path(
+              "mobile_backend/mobile_backend/mobile_backend/main.py"
+          )
+
+          source = path.read_text()
+
+          old = '''    def read_tail(path, count=12):
+          try:
+              return path.read_text(errors="replace").splitlines()[-count:]
+          except Exception:
+              return []
+          '''
+
+          new = '''    def read_tail(path, count=12):
+          try:
+              with path.open("rb") as f:
+                  f.seek(0, 2)
+                  size = f.tell()
+                  start = max(0, size - 65536)
+                  f.seek(start)
+                  data = f.read()
+
+              if start:
+                  data = data.split(b"\\\\n", 1)[-1]
+
+              lines = data.decode(
+                  "utf-8", errors="replace"
+              ).splitlines()
+
+              return lines[-count:]
+          except Exception:
+              return []
+          '''
+
+          if source.count(old) != 1:
+              raise SystemExit(
+                  "STOP: Expected read_tail function not found exactly once."
+              )
+
+          path.write_text(source.replace(old, new, 1))
+          print("Bounded log reading optimization applied.")
+          PY
+
+      - name: Verify Python syntax
+        run: |
+          python -m py_compile mobile_backend/mobile_backend/mobile_backend/main.py
+
+      - name: Commit optimization
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add mobile_backend/mobile_backend/mobile_backend/main.py
+          git commit -m "Optimize mobile API log memory usage"
+          git push
