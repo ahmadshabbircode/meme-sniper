@@ -202,6 +202,13 @@ public class MainActivity extends Activity {
             }
         }
 
+        // Automatic backend status refresh every 5 minutes
+setInterval(() => {
+    if (u.value.trim() && k.value.trim()) {
+        api('/api/status', 'GET');
+    }
+}, 5 * 60 * 1000);
+
         function mode(m){
 
             fetch(baseUrl() + '/api/mode', {
